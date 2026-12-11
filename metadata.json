@@ -1,0 +1,6 @@
+{
+  "name": "NusaHR — HRM Backoffice & Mobile ESS",
+  "description": "Aplikasi HRM terpadu dengan Panel Backoffice Manajemen dan Mobile PWA Karyawan (ESS) untuk presensi selfie, cuti, dan payroll harian.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
