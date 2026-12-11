@@ -30,6 +30,7 @@ interface AuthContextValue {
   employeeProfile: Employee | null;
   authError: string | null;
   clearAuthError: () => void;
+  loginQuickByName: (fullName: string, targetPortal: AppPortalMode) => Promise<void>;
   loginWithEmail: (
     email: string,
     password: string,
@@ -65,6 +66,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthError(null);
   };
 
+  const applySessionResponse = (res: LoginResponse) => {
+    setAuthToken(res.token);
+    resetHrmStore();
+
+    if (res.role === 'admin' && res.adminProfile) {
+      setUser({
+        uid: res.adminProfile.uid,
+        email: res.adminProfile.email,
+        displayName: res.adminProfile.fullName,
+      });
+      setAdminProfile(res.adminProfile);
+      setEmployeeProfile(null);
+      setRole('admin');
+      setPortalMode('admin');
+    } else if (res.role === 'employee' && res.employeeProfile) {
+      setUser({
+        uid: res.employeeProfile.uid,
+        email: res.employeeProfile.email,
+        displayName: res.employeeProfile.fullName,
+      });
+      setEmployeeProfile(res.employeeProfile);
+      setAdminProfile(null);
+      setRole('employee');
+      setPortalMode('employee');
+    }
+
+    startRealtimeStream();
+  };
+
+  const loginQuickByName = async (fullName: string, targetPortal: AppPortalMode) => {
+    setAuthError(null);
+    try {
+      const res = await apiFetch<LoginResponse>('/api/auth/quick-access', {
+        method: 'POST',
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          portalMode: targetPortal,
+        }),
+      });
+      applySessionResponse(res);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal masuk ke sistem.';
+      setAuthError(msg);
+      throw err;
+    }
+  };
+
   const loginWithEmail = async (
     email: string,
     password: string,
@@ -80,33 +128,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           portalMode: targetPortal,
         }),
       });
-
-      setAuthToken(res.token);
-      resetHrmStore();
-
-      if (res.role === 'admin' && res.adminProfile) {
-        setUser({
-          uid: res.adminProfile.uid,
-          email: res.adminProfile.email,
-          displayName: res.adminProfile.fullName,
-        });
-        setAdminProfile(res.adminProfile);
-        setEmployeeProfile(null);
-        setRole('admin');
-        setPortalMode('admin');
-      } else if (res.role === 'employee' && res.employeeProfile) {
-        setUser({
-          uid: res.employeeProfile.uid,
-          email: res.employeeProfile.email,
-          displayName: res.employeeProfile.fullName,
-        });
-        setEmployeeProfile(res.employeeProfile);
-        setAdminProfile(null);
-        setRole('employee');
-        setPortalMode('employee');
-      }
-
-      startRealtimeStream();
+      applySessionResponse(res);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal masuk ke sistem.';
       setAuthError(msg);
@@ -137,6 +159,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         employeeProfile,
         authError,
         clearAuthError: () => setAuthError(null),
+        loginQuickByName,
         loginWithEmail,
         logout,
       }}

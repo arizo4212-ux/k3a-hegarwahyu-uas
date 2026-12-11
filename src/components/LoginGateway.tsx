@@ -5,11 +5,13 @@ import {
   Building2,
   Eye,
   EyeOff,
+  KeyRound,
   Laptop,
   Lock,
   Mail,
   Smartphone,
-  Sparkles,
+  User,
+  Zap,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { DEMO_ACCOUNTS } from '../lib/demoConfig';
@@ -22,9 +24,12 @@ export const LoginGateway: React.FC = () => {
     setPortalMode,
     authError,
     clearAuthError,
+    loginQuickByName,
     loginWithEmail,
   } = useAuth();
 
+  const [quickName, setQuickName] = useState('');
+  const [useEmailMode, setUseEmailMode] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -33,7 +38,20 @@ export const LoginGateway: React.FC = () => {
   const isEmployeeMode = portalMode === 'employee';
   const todayFormatted = formatDateDDMMMYYYY(new Date());
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleQuickNameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (quickName.trim().length < 2) return;
+    setSubmitting(true);
+    try {
+      await loginQuickByName(quickName.trim(), portalMode);
+    } catch {
+      // Error surfaced via authError
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) return;
     setSubmitting(true);
@@ -51,8 +69,6 @@ export const LoginGateway: React.FC = () => {
     const demoCred = isEmployeeMode ? DEMO_ACCOUNTS.employee : DEMO_ACCOUNTS.admin;
     const targetEmail = customEmail || demoCred.email;
     const targetPass = customPassword || demoCred.password;
-    setEmail(targetEmail);
-    setPassword(targetPass);
     setSubmitting(true);
     try {
       await loginWithEmail(targetEmail, targetPass, portalMode);
@@ -65,8 +81,6 @@ export const LoginGateway: React.FC = () => {
 
   const handlePortalSwitch = (mode: 'employee' | 'admin') => {
     setPortalMode(mode);
-    setEmail('');
-    setPassword('');
     clearAuthError();
   };
 
@@ -140,7 +154,7 @@ export const LoginGateway: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Switch & Login Form */}
+          {/* Right Switch & Zero-Friction Login */}
           <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 sm:p-9 flex flex-col justify-center">
             {/* Switch Tampilan Awal: Mobile App Karyawan vs Backoffice Manajemen */}
             <div className="mb-5">
@@ -183,20 +197,6 @@ export const LoginGateway: React.FC = () => {
               </div>
             </div>
 
-            {/* Active Mode Heading */}
-            <div className="mb-5">
-              <h2 className="text-xl sm:text-2xl font-display font-bold text-slate-900">
-                {isEmployeeMode
-                  ? 'Masuk Karyawan (ESS Mobile)'
-                  : 'Masuk Panel Backoffice'}
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                {isEmployeeMode
-                  ? 'Gunakan email dan password ESS atau klik Akun Demo Karyawan di bawah.'
-                  : 'Kelola karyawan, akun login ESS, jam kerja, cuti, dan payroll harian.'}
-              </p>
-            </div>
-
             {authError && (
               <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
@@ -207,129 +207,216 @@ export const LoginGateway: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Email atau Nama Akun Demo
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    inputMode="email"
-                    required
-                    autoComplete="username"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (authError) clearAuthError();
-                    }}
-                    placeholder={isEmployeeMode ? DEMO_ACCOUNTS.employee.email : DEMO_ACCOUNTS.admin.email}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-3 text-sm text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none transition-colors"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    minLength={6}
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (authError) clearAuthError();
-                    }}
-                    placeholder="Minimal 6 karakter"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-11 py-3 text-sm text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((p) => !p)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700"
-                    aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className={`w-full rounded-xl py-3.5 px-4 text-sm font-semibold text-white flex items-center justify-center gap-2 transition-colors min-h-[48px] disabled:opacity-60 ${
-                  isEmployeeMode
-                    ? 'bg-emerald-600 hover:bg-emerald-700'
-                    : 'bg-slate-900 hover:bg-slate-800'
-                }`}
-              >
-                <span>
-                  {submitting
-                    ? 'Menghubungkan...'
-                    : isEmployeeMode
-                    ? 'Masuk ke Aplikasi Karyawan'
-                    : 'Masuk ke Panel Backoffice'}
-                </span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </form>
-
-            {/* Demo Account Card (Ready immediately from SQLite backend) */}
-            <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>
+            {!useEmailMode ? (
+              /* MODE UTAMA: CUKUP MASUKKAN NAMA (MASUK / BUAT AKUN INSTAN) */
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-xl sm:text-2xl font-display font-bold text-slate-900">
                     {isEmployeeMode
-                      ? 'Akun Demo Karyawan: hegardemo'
-                      : 'Akun Demo Admin Backoffice: hegardemo'}
-                  </span>
-                </p>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => handleDemoQuickLogin()}
-                  className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors whitespace-nowrap disabled:opacity-50"
-                >
-                  Isi & Masuk Demo
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono bg-white border border-emerald-100 rounded-xl px-3 py-2">
-                <div>
-                  <span className="text-slate-400">Email / Akun: </span>
-                  <span className="text-slate-800 font-semibold">
-                    {isEmployeeMode ? DEMO_ACCOUNTS.employee.email : DEMO_ACCOUNTS.admin.email}
-                  </span>
+                      ? 'Masuk Cepat Karyawan'
+                      : 'Masuk Cepat Backoffice'}
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {isEmployeeMode
+                      ? 'Cukup ketik nama Anda untuk langsung masuk atau membuat akun karyawan baru.'
+                      : 'Cukup ketik nama Anda untuk langsung masuk atau membuat akun Admin Backoffice.'}
+                  </p>
                 </div>
-                <div>
-                  <span className="text-slate-400">Pass: </span>
-                  <span className="text-slate-800 font-semibold">
-                    {isEmployeeMode ? DEMO_ACCOUNTS.employee.password : DEMO_ACCOUNTS.admin.password}
-                  </span>
+
+                <form onSubmit={handleQuickNameSubmit} className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Nama Anda
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={80}
+                        value={quickName}
+                        onChange={(e) => {
+                          setQuickName(e.target.value);
+                          if (authError) clearAuthError();
+                        }}
+                        placeholder={isEmployeeMode ? 'Ketik nama, misal: Hegar' : 'Ketik nama admin, misal: Arizo'}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-3.5 text-sm text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting || quickName.trim().length < 2}
+                    className={`w-full rounded-xl py-3.5 px-4 text-sm font-semibold text-white flex items-center justify-center gap-2 transition-colors min-h-[48px] disabled:opacity-50 ${
+                      isEmployeeMode
+                        ? 'bg-emerald-600 hover:bg-emerald-700'
+                        : 'bg-slate-900 hover:bg-slate-800'
+                    }`}
+                  >
+                    <span>
+                      {submitting
+                        ? 'Memproses...'
+                        : isEmployeeMode
+                        ? 'Langsung Masuk ke Aplikasi HP'
+                        : 'Langsung Masuk ke Backoffice'}
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+
+                {/* Instant Demo Shortcuts */}
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div>
+                      <p className="text-xs font-bold text-emerald-950">
+                        {isEmployeeMode
+                          ? 'Atau Coba Akun Demo: hegardemo'
+                          : 'Atau Coba Akun Demo Admin: hegardemo'}
+                      </p>
+                      <p className="text-[11px] text-emerald-800 mt-0.5">
+                        Sudah berisi contoh presensi, cuti, & payroll harian.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleDemoQuickLogin()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white transition-colors whitespace-nowrap min-h-[40px] disabled:opacity-50"
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      <span>Masuk Demo (hegardemo)</span>
+                    </button>
+                  </div>
+
+                  {isEmployeeMode && (
+                    <div className="flex items-center justify-between text-[11px] text-slate-600 pt-1 border-t border-emerald-200/60">
+                      <span>Demo karyawan lain: Siti Rahmawati</span>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleDemoQuickLogin('siti.demo@nusahr.id', 'Karyawan123!')}
+                        className="font-semibold text-emerald-700 hover:underline"
+                      >
+                        Masuk sebagai Siti →
+                      </button>
+                    </div>
+                  )}
                 </div>
-              </div>
-              {isEmployeeMode && (
-                <div className="flex items-center justify-between text-[11px] text-slate-600 pt-0.5">
-                  <span>
-                    Karyawan kedua: <code className="font-mono font-semibold">siti.demo@nusahr.id</code>
-                  </span>
+
+                <div className="pt-1 text-center">
                   <button
                     type="button"
-                    disabled={submitting}
-                    onClick={() => handleDemoQuickLogin('siti.demo@nusahr.id', 'Karyawan123!')}
-                    className="font-semibold text-emerald-700 hover:underline"
+                    onClick={() => {
+                      setUseEmailMode(true);
+                      clearAuthError();
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
                   >
-                    Masuk sebagai Siti →
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Masuk menggunakan Email & Password ESS dari Backoffice</span>
                   </button>
                 </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              /* MODE FORM EMAIL & PASSWORD ESS (TERINTEGRASI PENGATURAN BACKOFFICE) */
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-display font-bold text-slate-900">
+                      {isEmployeeMode ? 'Login Email & Password ESS' : 'Login Email & Password Admin'}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Gunakan email dan password yang diatur dari Backoffice Manajemen.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseEmailMode(false);
+                      clearAuthError();
+                    }}
+                    className="text-xs font-semibold text-emerald-700 hover:underline whitespace-nowrap"
+                  >
+                    ← Cukup Pakai Nama
+                  </button>
+                </div>
+
+                <form onSubmit={handleEmailSubmit} className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Email atau Nama Akun
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        inputMode="email"
+                        required
+                        autoComplete="username"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (authError) clearAuthError();
+                        }}
+                        placeholder={isEmployeeMode ? DEMO_ACCOUNTS.employee.email : DEMO_ACCOUNTS.admin.email}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-3 text-sm text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          if (authError) clearAuthError();
+                        }}
+                        placeholder="Minimal 6 karakter"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-11 py-3 text-sm text-slate-900 focus:bg-white focus:border-emerald-600 focus:outline-none transition-colors"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((p) => !p)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700"
+                        aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className={`w-full rounded-xl py-3.5 px-4 text-sm font-semibold text-white flex items-center justify-center gap-2 transition-colors min-h-[48px] disabled:opacity-60 ${
+                      isEmployeeMode
+                        ? 'bg-emerald-600 hover:bg-emerald-700'
+                        : 'bg-slate-900 hover:bg-slate-800'
+                    }`}
+                  >
+                    <span>
+                      {submitting
+                        ? 'Menghubungkan...'
+                        : isEmployeeMode
+                        ? 'Masuk ke Aplikasi Karyawan'
+                        : 'Masuk ke Panel Backoffice'}
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+              </div>
+            )}
           </div>
         </div>
       </main>

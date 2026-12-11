@@ -602,6 +602,109 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, timestamp: new Date().toISOString() });
 });
 
+// Quick name-only login / instant registration (no friction)
+app.post('/api/auth/quick-access', (req, res) => {
+  const fullName = typeof req.body?.fullName === 'string' ? req.body.fullName.trim().slice(0, 80) : '';
+  const portalMode = req.body?.portalMode === 'admin' ? 'admin' : 'employee';
+
+  if (fullName.length < 2) {
+    res.status(400).json({ error: 'Masukkan nama minimal 2 karakter.' });
+    return;
+  }
+
+  const slug =
+    fullName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '.')
+      .replace(/^\.+|\.+$/g, '') || `user${Date.now()}`;
+  const nowIso = new Date().toISOString();
+
+  if (portalMode === 'admin') {
+    let adminRow = db
+      .prepare('SELECT * FROM admins WHERE LOWER(full_name) = ? OR LOWER(email) = ? LIMIT 1')
+      .get(fullName.toLowerCase(), fullName.toLowerCase()) as Record<string, unknown> | undefined;
+
+    if (!adminRow) {
+      const uid = `adm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      let email = `${slug}.admin@nusahr.id`;
+      if (db.prepare('SELECT uid FROM admins WHERE LOWER(email) = ?').get(email)) {
+        email = `${slug}.${Date.now().toString().slice(-4)}@nusahr.id`;
+      }
+      db.prepare(`
+        INSERT INTO admins (uid, email, password_hash, full_name, role, created_at, updated_at)
+        VALUES (?, ?, ?, ?, 'admin', ?, ?)
+      `).run(uid, email, hashPassword(crypto.randomBytes(12).toString('hex')), fullName, nowIso, nowIso);
+      adminRow = db.prepare('SELECT * FROM admins WHERE uid = ?').get(uid) as Record<string, unknown>;
+      broadcastRealtimeUpdate('admins');
+    }
+
+    const token = signSessionToken({
+      uid: String(adminRow.uid),
+      email: String(adminRow.email),
+      role: 'admin',
+    });
+    res.json({ token, role: 'admin', adminProfile: mapAdmin(adminRow) });
+    return;
+  }
+
+  let empRow = db
+    .prepare('SELECT * FROM employees WHERE LOWER(full_name) = ? OR LOWER(email) = ? OR LOWER(employee_code) = ? LIMIT 1')
+    .get(fullName.toLowerCase(), fullName.toLowerCase(), fullName.toLowerCase()) as Record<string, unknown> | undefined;
+
+  if (!empRow) {
+    const posRow = (db.prepare('SELECT * FROM positions ORDER BY daily_rate ASC LIMIT 1').get() as Record<string, unknown> | undefined) || {
+      id: 'pos_staff_ops',
+      title: 'Staf Operasional',
+      department: 'Operasional',
+      daily_rate: 175000,
+    };
+    const countRow = db.prepare('SELECT COUNT(*) as cnt FROM employees').get() as { cnt: number };
+    const empCode = `EMP-${String(countRow.cnt + 1).padStart(3, '0')}`;
+    const uid = `emp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    let email = `${slug}@nusahr.id`;
+    if (db.prepare('SELECT uid FROM employees WHERE LOWER(email) = ?').get(email)) {
+      email = `${slug}.${Date.now().toString().slice(-4)}@nusahr.id`;
+    }
+
+    db.prepare(`
+      INSERT INTO employees (
+        uid, employee_code, full_name, email, password_hash, phone, address,
+        position_id, position_title, department, daily_rate, join_date,
+        is_active, ess_enabled, annual_leave_quota, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, 1, 1, 12, ?, ?)
+    `).run(
+      uid,
+      empCode,
+      fullName,
+      email,
+      hashPassword('Karyawan123!'),
+      String(posRow.id),
+      String(posRow.title),
+      String(posRow.department),
+      Number(posRow.daily_rate),
+      getDateKey(),
+      nowIso,
+      nowIso
+    );
+    empRow = db.prepare('SELECT * FROM employees WHERE uid = ?').get(uid) as Record<string, unknown>;
+    broadcastRealtimeUpdate('employees');
+  }
+
+  if (!empRow.is_active || !empRow.ess_enabled) {
+    res.status(403).json({
+      error: 'Akun ESS Anda sedang dinonaktifkan oleh HR/Manajemen. Hubungi Admin Backoffice.',
+    });
+    return;
+  }
+
+  const token = signSessionToken({
+    uid: String(empRow.uid),
+    email: String(empRow.email),
+    role: 'employee',
+  });
+  res.json({ token, role: 'employee', employeeProfile: mapEmployee(empRow) });
+});
+
 // Login endpoint (supports email or demo username 'hegardemo')
 app.post('/api/auth/login', (req, res) => {
   const rawIdentifier = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';

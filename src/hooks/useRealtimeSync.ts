@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { subscribeSyncStatus } from '../lib/apiClient';
+import { apiFetch, subscribeSyncStatus } from '../lib/apiClient';
 import { useOnlineStatus } from './usePWA';
 
 export interface RealtimeSyncState {
@@ -18,10 +18,10 @@ export function useRealtimeSync(enabled: boolean): RealtimeSyncState {
   useEffect(() => {
     if (!enabled) {
       let active = true;
-      fetch('/api/health')
+      apiFetch<{ ok: boolean }>('/api/health')
         .then((res) => {
           if (active) {
-            setConnected(res.ok);
+            setConnected(Boolean(res.ok));
             if (res.ok) setLastSyncedAt(new Date());
           }
         })
